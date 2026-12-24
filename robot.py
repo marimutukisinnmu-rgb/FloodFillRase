@@ -1,7 +1,7 @@
 """Virtual micromouse with local sensing and online exploration."""
 from __future__ import annotations
 
-from algorithms import bfs_path, nearest_frontier_path
+from algorithms import bfs_path, flood_fill, nearest_frontier_path
 from maze import DIRECTIONS, OPPOSITE
 
 
@@ -19,7 +19,6 @@ class Mouse:
     def sense_here(self):
         sensed = self.maze.sense(self.position)
         self.known_walls[self.position] = sensed
-        # A sensed wall/open passage is reciprocal knowledge.
         for direction, blocked in sensed.items():
             nxt = self.maze.neighbor(self.position, direction)
             if nxt is not None:
@@ -42,31 +41,38 @@ class Mouse:
         self.sense_here()
 
     def explore_until_goal(self, max_steps=10000):
-        """Explore online, moving toward reachable frontier cells until a goal is found."""
+        """Explore online using Flood Fill guidance and reachable frontiers."""
         while self.position not in self.maze.goals and self.steps < max_steps:
-            path = nearest_frontier_path(
-                self.position, self.maze.width, self.maze.height,
-                self.known_walls, self.visited
+            distances = flood_fill(
+                self.maze.width, self.maze.height, self.maze.goals, self.known_walls
             )
-            if not path or len(path) < 2:
-                # Sense any adjacent unknown cell by stepping into it if possible.
-                options = []
-                for direction in DIRECTIONS:
-                    nxt = self.maze.neighbor(self.position, direction)
-                    if nxt is not None and nxt not in self.visited and self.maze.can_move(self.position, direction):
-                        options.append(nxt)
-                if not options:
-                    break
-                target = options[0]
+            options = []
+            for direction, (dx, dy) in DIRECTIONS.items():
+                nxt = (self.position[0] + dx, self.position[1] + dy)
+                if not self.maze.inside(nxt):
+                    continue
+                if self.known_walls.get(self.position, {}).get(direction) is not False:
+                    continue
+                if nxt not in self.visited:
+                    options.append((distances[nxt], nxt))
+            if options:
+                # Follow the most promising unvisited neighbor; tie-break deterministically.
+                options.sort(key=lambda item: (item[0], item[1][1], item[1][0]))
+                target = options[0][1]
             else:
+                path = nearest_frontier_path(
+                    self.position, self.maze.width, self.maze.height,
+                    self.known_walls, self.visited
+                )
+                if len(path) < 2:
+                    break
                 target = path[1]
             self.move_to(target)
         return self.position in self.maze.goals
 
     def online_run(self, max_steps=10000):
         """Single continuous run: sense, re-plan, and move without a reset."""
-        success = self.explore_until_goal(max_steps=max_steps)
-        return success
+        return self.explore_until_goal(max_steps=max_steps)
 
     def known_shortest_path(self):
         return bfs_path(
