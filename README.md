@@ -1,9 +1,9 @@
 # FloodFillRase
 
-A Python micromouse algorithm playground. The first version focuses on maze
-generation, local wall sensing, Flood Fill distance maps, BFS path planning,
-and comparing continuous online exploration with an explore-then-sprint
-baseline.
+A Python micromouse algorithm playground. The first version includes
+randomized maze generation, local wall sensing, Flood Fill distance guidance,
+BFS path planning, and a comparison between a continuous one-run policy and
+an explore-map-return-sprint baseline.
 
 ## Requirements
 
@@ -36,29 +36,30 @@ python main.py --mode compare --seed 2026
 
 ## Current modes
 
-- **Online / one-run:** the mouse senses walls at its current cell, updates its
-  map, and continues exploring toward reachable frontiers without resetting.
-- **Explore then sprint:** the mouse explores first, then computes a shortest
-  path from the start using the complete maze and reports the combined travel
-  steps plus sprint path length.
+- **Online / one-run:** the mouse senses walls at its current cell, updates
+  its map, and continues exploring toward reachable frontiers until it reaches
+  the goal. It does not reset or receive the full maze map.
+- **Explore then sprint:** the mouse maps all reachable cells using local
+  sensing, returns to the start using its learned map, then sprints along the
+  shortest path it computed from that map.
 
 ## Important simulation notes
 
 - The generated maze is a perfect maze (connected, with no loops).
 - The goal is a central 2x2 region; the start is the bottom-left cell.
-- The virtual mouse receives only local wall readings. It does not receive the
-  complete maze map through its sensor interface.
+- The virtual mouse receives only local wall readings through its sensor
+  interface. It does not receive the complete maze map while exploring.
+- Flood Fill treats unknown edges as open when estimating distances. Confirmed
+  walls block those edges.
 - The current online policy is a simple frontier exploration baseline, not a
   competition-grade speed controller.
 - CPU execution time is not physical robot time. A later version should add
   calibrated cell speed, turn time, acceleration, braking, and sensor latency.
-- The current first version establishes the software architecture. A true
-  Flood Fill distance visualization and animation are planned next.
 
-## Project direction
+## Next milestones
 
-1. Validate the simulator and wall-map logic.
+1. Validate the simulator and wall-map logic across many random seeds.
 2. Add a visual maze viewer and live Flood Fill labels.
-3. Compare online exploration policies over many random seeds.
+3. Compare online exploration policies and track the best results.
 4. Add movement-time models and turn/straight-run optimization.
-5. Port the validated decision logic to a commercial microcontroller board.
+5. Port validated decision logic to a commercial microcontroller board.
