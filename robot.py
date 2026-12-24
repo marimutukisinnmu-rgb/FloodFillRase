@@ -40,35 +40,53 @@ class Mouse:
         self.steps += 1
         self.sense_here()
 
+    def follow_path(self, path):
+        """Move along a path that starts at the current position."""
+        if not path or path[0] != self.position:
+            raise ValueError("Path must start at the mouse's current position.")
+        for target in path[1:]:
+            self.move_to(target)
+
+    def _next_exploration_target(self):
+        distances = flood_fill(
+            self.maze.width, self.maze.height, self.maze.goals, self.known_walls
+        )
+        options = []
+        for direction, (dx, dy) in DIRECTIONS.items():
+            nxt = (self.position[0] + dx, self.position[1] + dy)
+            if not self.maze.inside(nxt):
+                continue
+            if self.known_walls.get(self.position, {}).get(direction) is not False:
+                continue
+            if nxt not in self.visited:
+                options.append((distances[nxt], nxt))
+        if options:
+            options.sort(key=lambda item: (item[0], item[1][1], item[1][0]))
+            return options[0][1]
+        path = nearest_frontier_path(
+            self.position, self.maze.width, self.maze.height,
+            self.known_walls, self.visited
+        )
+        return path[1] if len(path) >= 2 else None
+
     def explore_until_goal(self, max_steps=10000):
-        """Explore online using Flood Fill guidance and reachable frontiers."""
+        """Explore online using Flood Fill guidance until a goal is reached."""
         while self.position not in self.maze.goals and self.steps < max_steps:
-            distances = flood_fill(
-                self.maze.width, self.maze.height, self.maze.goals, self.known_walls
-            )
-            options = []
-            for direction, (dx, dy) in DIRECTIONS.items():
-                nxt = (self.position[0] + dx, self.position[1] + dy)
-                if not self.maze.inside(nxt):
-                    continue
-                if self.known_walls.get(self.position, {}).get(direction) is not False:
-                    continue
-                if nxt not in self.visited:
-                    options.append((distances[nxt], nxt))
-            if options:
-                # Follow the most promising unvisited neighbor; tie-break deterministically.
-                options.sort(key=lambda item: (item[0], item[1][1], item[1][0]))
-                target = options[0][1]
-            else:
-                path = nearest_frontier_path(
-                    self.position, self.maze.width, self.maze.height,
-                    self.known_walls, self.visited
-                )
-                if len(path) < 2:
-                    break
-                target = path[1]
+            target = self._next_exploration_target()
+            if target is None:
+                break
             self.move_to(target)
         return self.position in self.maze.goals
+
+    def explore_all(self, max_steps=100000):
+        """Map every reachable cell using only local wall readings."""
+        total_cells = self.maze.width * self.maze.height
+        while len(self.visited) < total_cells and self.steps < max_steps:
+            target = self._next_exploration_target()
+            if target is None:
+                break
+            self.move_to(target)
+        return len(self.visited) == total_cells
 
     def online_run(self, max_steps=10000):
         """Single continuous run: sense, re-plan, and move without a reset."""
