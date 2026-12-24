@@ -63,3 +63,10 @@ python main.py --mode compare --seed 2026
 3. Compare online exploration policies and track the best results.
 4. Add movement-time models and turn/straight-run optimization.
 5. Port validated decision logic to a commercial microcontroller board.
+
+
+## Run tests
+
+```bash
+python -m unittest -v
+```
